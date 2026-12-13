@@ -3,8 +3,10 @@
 # run by the LaunchAgent eu.singledev.money-backup-sync (Sat 13:00/15:00/18:00, Sun 12:00;
 # the Pi dumps on Saturday 12:00). Modeled on ~/scripts/sync-parking-backups.sh.
 #
-# - prazo-pi.local doesn't answer within a few seconds (laptop away from home): one log
-#   line, exit 0. Not an error.
+# - prazo-pi.local doesn't answer within a few seconds: try the Pi's reserved IP
+#   (PI_IP). IP answers -> we're home and the .local name is broken (2026-11-22: this
+#   Mac's security agent drops inbound mDNS): log a WARNING and sync via the IP.
+#   Neither answers (laptop away from home): one log line, exit 0. Not an error.
 # - Pulls only money_tracker-*.dump (never the Pi's in-progress .partial files), no --delete:
 #   the Pi keeps 8 dumps, the Mac keeps 90 days.
 # - Prunes (> 90 days) only after a successful rsync that brought a dump younger than 8 days.
@@ -22,7 +24,9 @@ KEEP_DAYS=90
 # Reach the Pi by its mDNS name with a short timeout. HostKeyAlias = the alias's
 # HostName from ~/.ssh/config, so the existing known_hosts entry verifies the key.
 KNOWN_AS=$(ssh -G "$REMOTE" 2>/dev/null | awk '$1 == "hostname" {print $2; exit}')
-SSH_CMD="ssh -T -o BatchMode=yes -o ConnectTimeout=5 -o HostName=prazo-pi.local -o HostKeyAlias=${KNOWN_AS:-$REMOTE}"
+PI_IP=${SYNC_PI_IP:-192.168.1.170}                 # DHCP reservation on the router
+ssh_cmd_for() { echo "ssh -T -o BatchMode=yes -o ConnectTimeout=5 -o HostName=$1 -o HostKeyAlias=${KNOWN_AS:-$REMOTE}"; }
+SSH_CMD=$(ssh_cmd_for prazo-pi.local)
 
 log() { echo "[$(date '+%F %T')] $*"; }
 
@@ -30,8 +34,14 @@ mkdir -p "$(dirname "$LOG_FILE")" "$LOCAL_DIR"
 exec >>"$LOG_FILE" 2>&1
 
 if ! probe=$($SSH_CMD "$REMOTE" true 2>&1); then
-  log "prazo-pi.local not reachable, skipping ($(printf '%s' "$probe" | tail -1 | cut -c1-120))"
-  exit 0
+  name_err=$(printf '%s' "$probe" | tail -1 | cut -c1-120)
+  if $(ssh_cmd_for "$PI_IP") "$REMOTE" true >/dev/null 2>&1; then
+    log "WARNING: prazo-pi.local not resolving (IP OK): the Pi answers on $PI_IP but not by name ($name_err). Syncing via $PI_IP. Check mDNS on this Mac."
+    SSH_CMD=$(ssh_cmd_for "$PI_IP")
+  else
+    log "prazo-pi.local not reachable, $PI_IP neither, skipping ($name_err)"
+    exit 0
+  fi
 fi
 
 log "--- sync start ---"

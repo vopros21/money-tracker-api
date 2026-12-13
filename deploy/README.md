@@ -71,7 +71,9 @@ Data changes once a week (Saturday morning), so backups run on weekends.
    ```
 3. **Mac:** `mac/sync-money-backups.sh` → `~/scripts/`, `mac/eu.singledev.money-backup-sync.plist`
    → `~/Library/LaunchAgents/` (`launchctl bootstrap gui/$(id -u) <plist>`). Runs Sat
-   13:00/15:00/18:00 and Sun 12:00, exits quietly if prazo-pi.local doesn't answer,
+   13:00/15:00/18:00 and Sun 12:00. If prazo-pi.local doesn't answer it tries the Pi's
+   reserved IP 192.168.1.170 (`SYNC_PI_IP`) and logs a WARNING when only the IP works;
+   it exits quietly only if neither answers. It
    rsyncs the dumps to `~/Backups/money-db/` and prunes them after 90 days. Log:
    `~/scripts/logs/sync-money-backups.log`.
 4. **Monitoring (Mac):** toolhealth check `money-db-backup`: newest
