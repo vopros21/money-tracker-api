@@ -2,6 +2,13 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- Homebrew first: prazo-pi only accepts ML-DSA hybrid keys, which need Homebrew OpenSSH 10.6
+	     (Apple's /usr/bin/ssh 10.5 can't log in). launchd's default PATH is /usr/bin:/bin:/usr/sbin:/sbin. -->
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>PATH</key>
+		<string>/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+	</dict>
 	<key>Label</key>
 	<string>eu.singledev.money-backup-sync</string>
 	<key>ProgramArguments</key>
